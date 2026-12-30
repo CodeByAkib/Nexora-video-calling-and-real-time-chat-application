@@ -48,8 +48,16 @@ const streamApiSecret = require_(
   read("STREAM_API_SECRET", { legacy: "STEAM_API_SECRET" })
 );
 
+const resendApiKey = read("RESEND_API_KEY");
+const mailFrom = read("MAIL_FROM");
 
-const DEV_ORIGINS = ["http://localhost:5173", "http://localhost:5174"];
+
+const DEV_ORIGINS = [
+  "http://localhost:5173",
+  "http://localhost:5174",
+  "http://127.0.0.1:5173",
+  "http://127.0.0.1:5174",
+];
 
 const clientOrigins = clean(process.env.CLIENT_URL)
   .split(",")
@@ -98,6 +106,9 @@ export const config = {
   mongoUri,
   jwtSecret,
   stream: { apiKey: streamApiKey, apiSecret: streamApiSecret },
+  resendApiKey,
+  mailFrom,
+  clientUrl: clientOrigins[0] || "",
   allowedOrigins,
   cookie: {
     sameSite,

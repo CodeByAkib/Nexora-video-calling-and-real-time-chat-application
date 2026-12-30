@@ -11,6 +11,7 @@ import chatRoutes from "./routes/chat.route.js";
 import { config } from "./lib/env.js";
 import {
   createLoginLimiter,
+  createPasswordResetLimiter,
   createSignupLimiter,
   requireTrustedOrigin,
 } from "./middleware/security.middleware.js";
@@ -39,6 +40,8 @@ export function createApp({ loginLimit, signupLimit } = {}) {
   app.get("/api/health", (req, res) => res.status(200).json({ status: "ok" }));
 
   app.use("/api/auth/login", createLoginLimiter({ limit: loginLimit }));
+  app.use("/api/auth/forgot-password", createPasswordResetLimiter());
+  app.use("/api/auth/reset-password", createPasswordResetLimiter());
   app.use("/api/auth/signup", createSignupLimiter({ limit: signupLimit }));
 
   app.use("/api/auth", authRoutes);

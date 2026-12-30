@@ -28,6 +28,16 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
+    passwordResetTokenHash: {
+      type: String,
+      select: false,
+    },
+
+    passwordResetTokenExpiresAt: {
+      type: Date,
+      select: false,
+    },
+
     bio: {
       type: String,
       default: "",

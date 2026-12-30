@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
+import { createHash, randomBytes } from "node:crypto";
 
 import User from "../models/User.js";
 import { config } from "../lib/env.js";
@@ -21,6 +22,31 @@ const PASSWORD_MIN = 6;
 const PASSWORD_MAX = 72;
 const NAME_MAX = 100;
 const EMAIL_MAX = 254;
+const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
+const PASSWORD_RESET_MESSAGE =
+  "If an account exists for that email, password reset instructions have been sent.";
+
+const hashResetToken = (token) =>
+  createHash("sha256").update(token).digest("hex");
+
+async function sendPasswordResetEmail(email, resetUrl) {
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.resendApiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: config.mailFrom,
+      to: [email],
+      subject: "Reset your Nexora password",
+      text: `We received a request to reset your Nexora password. Use this link within 15 minutes: ${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
+      html: `<p>We received a request to reset your Nexora password.</p><p><a href="${resetUrl}">Reset your password</a></p><p>This link expires in 15 minutes. If you did not request this, you can ignore this email.</p>`,
+    }),
+  });
+
+  if (!response.ok) throw new Error("Password reset email delivery failed");
+}
 
 const cookieOptions = () => ({
   httpOnly: true,
@@ -155,6 +181,85 @@ export async function login(req, res) {
   } catch (error) {
     console.error("Error in login controller:", error.message);
     return res.status(500).json({ message: "Internal Server Error" });
+  }
+}
+
+// ==================== PASSWORD RESET ====================
+
+export async function requestPasswordReset(req, res) {
+  const email = req.body?.email;
+  if (!isString(email) || !email.trim() || email.trim().length > EMAIL_MAX || !EMAIL_REGEX.test(email.trim())) {
+    return res.status(400).json({ message: "Enter a valid email address" });
+  }
+
+  const hasEmailDelivery = Boolean(config.resendApiKey && config.mailFrom);
+  if (config.isProd && !hasEmailDelivery) {
+    return res.status(503).json({ message: "Password reset email is not configured yet" });
+  }
+
+  try {
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
+    if (!user) return res.status(202).json({ message: PASSWORD_RESET_MESSAGE });
+
+    const token = randomBytes(32).toString("hex");
+    user.passwordResetTokenHash = hashResetToken(token);
+    user.passwordResetTokenExpiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+    await user.save();
+
+    const origin = config.clientUrl || config.allowedOrigins[0];
+    const resetUrl = `${origin}/reset-password?token=${encodeURIComponent(token)}`;
+
+    if (hasEmailDelivery) {
+      try {
+        await sendPasswordResetEmail(user.email, resetUrl);
+      } catch (error) {
+        user.passwordResetTokenHash = undefined;
+        user.passwordResetTokenExpiresAt = undefined;
+        await user.save();
+        console.error("Password reset email could not be sent:", error.message);
+        return res.status(503).json({ message: "Unable to send reset email right now. Please try again later." });
+      }
+      return res.status(202).json({ message: PASSWORD_RESET_MESSAGE });
+    }
+
+    // Local development fallback: expose the one-time link only to the local UI.
+    return res.status(202).json({ message: PASSWORD_RESET_MESSAGE, resetUrl });
+  } catch (error) {
+    console.error("Password reset request failed:", error.message);
+    return res.status(500).json({ message: "Unable to request a password reset right now" });
+  }
+}
+
+export async function resetPassword(req, res) {
+  const { token, password } = req.body ?? {};
+  if (!isString(token) || !/^[a-f0-9]{64}$/i.test(token)) {
+    return res.status(400).json({ message: "This password reset link is invalid or expired" });
+  }
+  if (!isString(password) || password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
+    return res.status(400).json({
+      message: `Password must be between ${PASSWORD_MIN} and ${PASSWORD_MAX} characters`,
+    });
+  }
+
+  try {
+    const user = await User.findOne({
+      passwordResetTokenHash: hashResetToken(token),
+      passwordResetTokenExpiresAt: { $gt: new Date() },
+    }).select("+passwordResetTokenHash +passwordResetTokenExpiresAt");
+
+    if (!user) {
+      return res.status(400).json({ message: "This password reset link is invalid or expired" });
+    }
+
+    user.password = password;
+    user.passwordResetTokenHash = undefined;
+    user.passwordResetTokenExpiresAt = undefined;
+    await user.save();
+
+    return res.status(200).json({ success: true, message: "Password updated. You can now sign in." });
+  } catch (error) {
+    console.error("Password reset failed:", error.message);
+    return res.status(500).json({ message: "Unable to reset your password right now" });
   }
 }
 

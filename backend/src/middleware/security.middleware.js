@@ -35,3 +35,12 @@ export const createSignupLimiter = ({ limit = 20, windowMs = 60 * 60 * 1000 } = 
     legacyHeaders: false,
     message: tooMany,
   });
+
+export const createPasswordResetLimiter = ({ limit = 5, windowMs = 15 * 60 * 1000 } = {}) =>
+  rateLimit({
+    windowMs,
+    limit,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: tooMany,
+  });

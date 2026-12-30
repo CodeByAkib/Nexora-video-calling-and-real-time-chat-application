@@ -133,6 +133,13 @@ const LoginPage = () => {
                     >
                       Password
                     </label>
+                    <Link
+                      to="/forgot-password"
+                      state={{ email: loginData.email }}
+                      className="text-xs font-semibold text-violet-300 transition-colors hover:text-cyan-300"
+                    >
+                      Forgot password?
+                    </Link>
                   </div>
 
                   <div className="group flex items-center gap-3 rounded-xl border border-white/10 bg-[#19192b] px-4 transition-all focus-within:border-violet-400/70 focus-within:ring-4 focus-within:ring-violet-500/10">

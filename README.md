@@ -209,6 +209,9 @@ JWT_SECRET_KEY=your_random_jwt_secret
 STREAM_API_KEY=your_stream_public_api_key
 STREAM_API_SECRET=your_stream_private_api_secret
 CLIENT_URL=http://localhost:5173
+# Needed for production password reset emails
+RESEND_API_KEY=your_resend_api_key
+MAIL_FROM=Nexora <no-reply@your-verified-domain.com>
 ```
 
 Generate a random JWT secret with:
@@ -275,6 +278,8 @@ Vite will display the local development URL, usually:
 | `STREAM_API_KEY`    | Public Stream application key                 |
 | `STREAM_API_SECRET` | Private Stream application secret             |
 | `CLIENT_URL`        | Allowed frontend origin                       |
+| `RESEND_API_KEY`    | Optional Resend API key for password reset emails |
+| `MAIL_FROM`         | Verified sender address used by Resend             |
 | `NODE_ENV`          | Application environment                       |
 | `PORT`              | Backend server port                           |
 | `COOKIE_SAME_SITE`  | Optional cookie configuration                 |
@@ -288,6 +293,8 @@ Vite will display the local development URL, usually:
 | `VITE_API_URL`        | Optional API base URL, depending on deployment configuration |
 
 Keep real credentials in local environment files or your hosting provider's environment settings. Never commit them to GitHub.
+
+Password reset links are shown in the app during local development when Resend is not configured. In production, set `RESEND_API_KEY` and a verified `MAIL_FROM` address so reset links are delivered by email.
 
 ---
 
